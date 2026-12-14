@@ -76,10 +76,14 @@ resource "aws_iam_role_policy" "github_deploy_policy" {
           "ecs:DescribeServices",
           "ecs:DescribeTaskDefinition",
           "ecs:RegisterTaskDefinition",
-          "ecs:UpdateService",
-          "iam:PassRole"
+          "ecs:UpdateService"
         ]
         Resource = "*"
+      },
+      {
+        Effect   = "Allow"
+        Action   = ["iam:PassRole"]
+        Resource = [aws_iam_role.ecs_task_execution.arn]
       }
     ]
   })
