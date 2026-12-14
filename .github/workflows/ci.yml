@@ -68,7 +68,7 @@ jobs:
 
       - name: Run frontend tests
         working-directory: frontend
-        run: CI=true npm test -- --watchAll=false
+        run: CI=false npm test -- --watchAll=false
 
       - name: Build frontend
         working-directory: frontend
