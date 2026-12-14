@@ -14,11 +14,8 @@ module "ecr" {
 }
 
 module "iam" {
-  source        = "../../modules/iam"
-  project_name  = var.project_name
-  github_repo   = var.github_repo
-  github_branch = var.github_branch
-  ecr_repo_arns = module.ecr.repository_arns
+  source       = "../../modules/iam"
+  project_name = var.project_name
 }
 
 module "rds" {
