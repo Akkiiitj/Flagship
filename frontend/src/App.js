@@ -8,7 +8,6 @@ import Dashboard from './pages/Dashboard';
 import PatientRegistration from './pages/PatientRegistration';
 import AppointmentScheduling from './pages/AppointmentScheduling';
 import DoctorManagement from './pages/DoctorManagement';
-import MedicalRecords from './pages/MedicalRecords';
 import AppointmentManagement from './pages/AppointmentManagement';
 import LogManagement from './pages/LogManagement';
 import LoginPage from './pages/LoginPage';
@@ -46,7 +45,6 @@ function AppRoutes() {
         <Route path="/patient-registration" element={<PatientRegistration />} />
         <Route path="/appointments" element={<AppointmentScheduling />} />
         <Route path="/doctors" element={<DoctorManagement />} />
-        <Route path="/medical-records" element={<MedicalRecords />} />
         <Route path="/appointmentmanagement" element={<AppointmentManagement />} />
         <Route path="/logmanagement" element={<LogManagement />} />
         <Route path="/frontdeskdashboard" element={<FrontDeskDashboard />} />

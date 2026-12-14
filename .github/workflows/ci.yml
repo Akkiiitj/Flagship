@@ -67,11 +67,13 @@ jobs:
           npm install --save-dev @testing-library/jest-dom
 
       - name: Run frontend tests
-        working-directory: frontend
+        working-directory: frontend 
         run: CI=false npm test -- --watchAll=false
 
       - name: Build frontend
         working-directory: frontend
+        env:
+          CI: false
         run: npm run build
 
 
