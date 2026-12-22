@@ -51,4 +51,20 @@ module "ecs" {
   db_name            = var.db_name
   db_username        = var.db_username
   db_password        = var.db_password
+  grafana_otlp_endpoint = var.grafana_otlp_endpoint
+  grafana_otlp_headers  = var.grafana_otlp_headers
+}
+
+module "monitoring" {
+  source = "../../modules/monitoring"
+
+  project_name            = "opd-backend"
+  alert_email             = "draksharapuakshaya@gmail.com"
+  ecs_cluster_name = module.ecs.cluster_name
+  ecs_service_name = module.ecs.backend_service_name
+  alb_arn_suffix = module.alb.alb_arn_suffix
+  target_group_arn_suffix = module.alb.frontend_tg_arn_suffix
+
+  # RDS monitoring
+  rds_instance_id = module.rds.instance_id
 }

@@ -9,3 +9,13 @@ variable "db_password" {
   type      = string
   sensitive = true
 }
+
+variable "grafana_otlp_endpoint" {
+  type      = string
+  sensitive = true
+}
+
+variable "grafana_otlp_headers" {
+  type      = string
+  sensitive = true
+}

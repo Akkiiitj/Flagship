@@ -19,6 +19,21 @@ services:
     networks:
       - opd_internal
 
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: opd_otel_collector
+    restart: unless-stopped
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    volumes:
+      - ./otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro
+    env_file:
+      - ./backend/.env
+    expose:
+      - "4317"
+      - "4318"
+    networks:
+      - opd_internal
+
   backend:
     build:
       context: ./backend
@@ -28,12 +43,20 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      # Override localhost from .env so Alembic & FastAPI connect to the 'db' service
       POSTGRES_SERVER: db
       ENABLE_AI_PRESCRIPTION: "false"
+      OTEL_SERVICE_NAME: opd-backend
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_HEADERS: ""
+      OTEL_LOGS_EXPORTER: otlp
+      OTEL_METRICS_EXPORTER: otlp
+      OTEL_TRACES_EXPORTER: otlp
     depends_on:
       db:
         condition: service_healthy
+      otel-collector:
+        condition: service_started
     expose:
       - "8000"
     networks:

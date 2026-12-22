@@ -34,7 +34,14 @@ resource "aws_ecs_task_definition" "backend" {
       { name = "POSTGRES_PASSWORD", value = var.db_password },
       { name = "POSTGRES_SERVER", value = var.db_host },
       { name = "POSTGRES_PORT", value = var.db_port },
-      { name = "POSTGRES_DB", value = var.db_name }
+      { name = "POSTGRES_DB", value = var.db_name },
+      { name = "OTEL_SERVICE_NAME", value = "opd-backend" },
+      { name = "OTEL_EXPORTER_OTLP_PROTOCOL", value = "http/protobuf" },
+      { name = "OTEL_EXPORTER_OTLP_ENDPOINT", value = var.grafana_otlp_endpoint },
+      { name = "OTEL_EXPORTER_OTLP_HEADERS", value = var.grafana_otlp_headers },
+      { name = "OTEL_LOGS_EXPORTER", value = "otlp" },
+      { name = "OTEL_METRICS_EXPORTER", value = "otlp" },
+      { name = "OTEL_TRACES_EXPORTER", value = "otlp" }
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -83,6 +90,15 @@ resource "aws_ecs_service" "backend" {
   desired_count   = 1
   launch_type     = "FARGATE"
 
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+
   network_configuration {
     subnets          = var.public_subnet_ids
     security_groups  = [var.ecs_tasks_sg_id]
@@ -110,6 +126,15 @@ resource "aws_ecs_service" "frontend" {
   desired_count   = 1
   launch_type     = "FARGATE"
 
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  lifecycle {
+    ignore_changes = [desired_count]
+  }
+  
   network_configuration {
     subnets          = var.public_subnet_ids
     security_groups  = [var.ecs_tasks_sg_id]
