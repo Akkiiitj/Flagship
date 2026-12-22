@@ -85,5 +85,4 @@ alembic/versions/*.pyc
 .DS_Store
 Thumbs.db
 
-alembic/versions/*
 alembic/__pycache__/*
