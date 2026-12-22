@@ -2,7 +2,6 @@
 .venv
 .env
 *.tfvars
-backend/alembic/versions/*
 node_modules/
 build/
 *.tfstate
