@@ -1,313 +1,70 @@
-# AI-Based OPD Automation System
+# OPD on AWS: Reliability Engineering Case Study
 
-A comprehensive system for automating Outpatient Department (OPD) operations with AI assistance.
+An outpatient department application used as the workload for a hands-on AWS operations and reliability project. The work covered infrastructure as code, telemetry, service-level objectives, alerting, and four controlled fault-injection exercises against a production-like ECS Fargate deployment.
 
-## Features
+> **Environment status:** The AWS environment used for the exercises was torn down after the work. This repository documents the implementation and observed results; it is not a live service endpoint.
 
-- Patient Management
-  - Registration and profile management
-  - Medical history tracking
-  - Queue management
-- Appointment System
-  - Online scheduling
-  - Real-time queue updates
-  - Automated reminders
-- Doctor Management
-  - Profile management
-  - Schedule management
-  - Specialization tracking
-- Medical Records
-  - Digital record keeping
-  - AI-assisted diagnosis
-  - Treatment recommendations
-- AI Integration
-  - Medical image analysis
-  - Natural language processing for medical notes
-  - Predictive analytics
+## What I built and investigated
 
-## Tech Stack
+- Provisioned a modular AWS stack with Terraform: VPC networking, ECS Fargate, an Application Load Balancer, ECR, IAM, and PostgreSQL on RDS.
+- Routed API traffic through an Nginx frontend and ECS Service Connect to a FastAPI backend.
+- Instrumented the backend with OpenTelemetry and exported traces, metrics, and logs through an OpenTelemetry Collector to Grafana Cloud.
+- Defined a 99.5% availability SLO over 30 days, a 0.5% request error budget, latency and availability SLIs, and multi-window burn-rate alert rules.
+- Configured CloudWatch alarms and SNS email notifications, then exercised recovery and alerting behavior under injected faults.
+- Used one-second HTTP probes to measure user-visible failure windows and compare them with service and alarm behavior.
 
-### Backend
-- Python FastAPI
-- PostgreSQL
-- SQLAlchemy ORM
-- TensorFlow/PyTorch for AI models
-- JWT Authentication
+## Game Day results
 
-### Frontend
-- React.js
-- Material-UI
-- Redux for state management
-- Axios for API calls
+| Exercise | Observation | Result |
+|---|---|---|
+| Stop the only backend task | ECS replaced the task, but there was no second healthy task to serve traffic during startup. | About 65 seconds of HTTP 503 responses; automatic recovery. |
+| Deploy a crashing backend revision | ECS accepted the task as healthy without an application health check, then removed the old task. | More than four minutes of observed errors; manual rollback was needed. The postmortem proposes health-check-gated replacement and redundant task capacity to target near-zero downtime; this remediation has not yet been measured. |
+| Scale backend to zero | Sustained 5xx responses exercised the CloudWatch-to-SNS path. | Email alert arrived about 1 minute 38 seconds after measured outage onset; HTTP service recovered at about 100 seconds. |
+| Revoke database ingress | Existing pooled connections kept serving requests until a new task needed fresh database connections. | Failure was delayed; after fresh connections were forced, about 3 minutes 4 seconds of sustained 503s occurred before ingress was restored. |
 
-## Setup Instructions
+These are observations from the specific exercise and configuration, not service guarantees. Full timelines, evidence, caveats, and follow-up actions are in the [incident postmortem](docs/postmortem.md).
 
-### Prerequisites
-- Python 3.8+
-- Node.js 14+
-- PostgreSQL
-- npm or yarn
+## Observability and SLO
 
-### Backend Setup
+The backend emits OpenTelemetry signals for HTTP and database activity. The project defines availability as the ratio of non-5xx requests to total requests and tracks p95 request duration against a 500 ms target. Its 30-day availability objective is 99.5%.
 
-1. Create a virtual environment:
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+Burn-rate policies use multi-window checks: a critical fast-burn rule at 14.4× budget burn (7.2% 5xx over 1h and 5m windows), and a warning slow-burn rule at 6× (3.0% 5xx over 6h and 30m windows). The documented error-budget policy links these signals to release and incident response decisions.
+
+See [observability and SLO design](docs/observability-and-slo.md) and the [error-budget policy](docs/error-budget-policy.md). The dashboard image is available at [`docs/images/service-slo-overview.png`](docs/images/service-slo-overview.png).
+
+## Architecture
+
+```text
+Client → Application Load Balancer → Nginx frontend (ECS Fargate)
+                                      └─ /api → Service Connect → FastAPI backend
+                                                                  └─ PostgreSQL (RDS)
+
+FastAPI / database telemetry → OpenTelemetry Collector → Grafana Cloud
+CloudWatch alarms → SNS email
+Terraform → AWS network, compute, database, registry, IAM, and monitoring resources
 ```
 
-2. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
+## Repository guide
 
-3. Create a `.env` file in the backend directory with the following variables:
-```
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/opd_db
-SECRET_KEY=your-secret-key-here
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-```
-<!-- 
-4. Initialize the database:
-```bash
-python -m app.core.database
-``` -->
+- [`docs/postmortem.md`](docs/postmortem.md) — detailed fault-injection report and action items
+- [`docs/observability-and-slo.md`](docs/observability-and-slo.md) — telemetry pipeline, SLIs, SLO, queries, and burn rates
+- [`docs/error-budget-policy.md`](docs/error-budget-policy.md) — budget thresholds and response policy
+- [`docs/product/README.md`](docs/product/README.md) — OPD application overview and local setup notes
+- [`infra/`](infra/) — Terraform modules and production environment configuration
+- [`backend/`](backend/) and [`frontend/`](frontend/) — application code and component notes
 
-5. Run the backend server:
-```bash
-uvicorn app.main:app --reload
+## SNS alert evidence
 
-python -m app.main
-```
+Add the redacted SNS email screenshot at `docs/images/sns-alert-email.png` and embed it here:
 
-### Frontend Setup
+<!-- ![Redacted SNS alert email evidence](docs/images/sns-alert-email.png) -->
 
-1. Install dependencies:
-```bash
-cd frontend
-export NVM_DIR="$([ -z "${XDG_CONFIG_HOME-}" ] && printf %s "${HOME}/.nvm" || printf %s "${XDG_CONFIG_HOME}/nvm")"
-npm install
-```
+Before committing a screenshot, redact personal email addresses, account identifiers, message IDs, and any other private details.
 
-2. Start the development server:
-```bash
-npm start
-```
+## Run locally
 
-## API Documentation
+For OPD application setup, see the [product README](docs/product/README.md), [backend notes](backend/README.md), and [frontend notes](frontend/README.md). The production-like AWS deployment was built with Terraform; inspect `infra/environments/prod/` and its variables before configuring any new environment. Do not commit credentials or populated secret values.
 
-Once the backend server is running, you can access the API documentation at:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
+## Author
 
-## Project Structure
-
-```
-.
-├── backend/
-│   ├── app/
-│   │   ├── api/          # API routes
-│   │   │   ├── core/         # Core functionality
-│   │   │   ├── models/       # Database models
-│   │   │   ├── services/     # Business logic
-│   │   │   └── utils/        # Utility functions
-│   │   ├── requirements.txt
-│   │   └── .env.example
-│   ├── frontend/
-│   │   ├── src/
-│   │   │   ├── components/   # Reusable components
-│   │   │   ├── pages/        # Page components
-│   │   │   ├── services/     # API services
-│   │   │   └── utils/        # Utility functions
-│   │   └── package.json
-│   └── README.md
-```
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Database Migration Documentation
-
-### Overview
-This project uses SQLAlchemy with Alembic for database migrations. The system follows a modular approach with separate model files for better organization and maintainability.
-
-### Directory Structure
-```
-backend/
-├── alembic/              # Migration scripts
-├── app/
-│   ├── models/          # Database models
-│   │   ├── base.py     # Base model with common fields
-│   │   ├── user.py     # User-related models
-│   │   ├── patient.py  # Patient-related models
-│   │   ├── doctor.py   # Doctor-related models
-│   │   └── ...         # Other model files
-│   ├── db/             # Database configuration
-│   └── core/           # Core configuration
-```
-
-### Setup and Installation
-
-1. Install required packages:
-```bash
-pip install alembic sqlalchemy psycopg2-binary python-dotenv
-```
-
-2. Create a `.env` file in the backend directory:
-```env
-# Database settings
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
-POSTGRES_SERVER=localhost
-POSTGRES_PORT=5432
-POSTGRES_DB=healthcare_db
-
-# Security
-SECRET_KEY=your-secret-key-here
-ALGORITHM=HS256
-ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-# Logging
-LOG_LEVEL=INFO
-LOG_FORMAT=%(asctime)s - %(name)s - %(levelname)s - %(message)s
-```
-
-### Database Migration Commands
-
-1. Initialize Alembic:
-```bash
-alembic init alembic
-```
-
-2. Create a new migration:
-```bash
-alembic revision --autogenerate -m "Description of changes"
-```
-
-3. Apply migrations:
-```bash
-alembic upgrade head
-```
-
-4. Rollback migrations:
-```bash
-# Rollback one step
-alembic downgrade -1
-
-# Rollback to specific version
-alembic downgrade <version>
-```
-
-5. Check current migration status:
-```bash
-alembic current
-```
-
-6. View migration history:
-```bash
-alembic history
-```
-
-### Best Practices
-
-1. **Model Organization**
-   - Keep models in separate files based on domain
-   - Use base model for common fields
-   - Implement proper relationships and constraints
-
-2. **Migration Guidelines**
-   - Always create migrations for schema changes
-   - Test migrations in development before production
-   - Keep migration files small and focused
-   - Document complex migrations
-
-3. **Database Design**
-   - Use appropriate data types
-   - Implement proper indexing
-   - Set up foreign key constraints
-   - Use soft deletion where appropriate
-
-4. **Security**
-   - Never commit sensitive data
-   - Use environment variables for credentials
-   - Implement proper access controls
-   - Encrypt sensitive data
-
-5. **Performance**
-   - Use appropriate indexes
-   - Implement query optimization
-   - Monitor database performance
-   - Use connection pooling
-
-### Common Issues and Solutions
-
-1. **Migration Conflicts**
-   - Resolve conflicts by reviewing migration files
-   - Use `alembic merge` for branch conflicts
-   - Test migrations in development first
-
-2. **Database Connection Issues**
-   - Check connection string
-   - Verify database credentials
-   - Ensure database server is running
-   - Check network connectivity
-
-3. **Performance Issues**
-   - Review query execution plans
-   - Add appropriate indexes
-   - Optimize database schema
-   - Monitor resource usage
-
-### Development Workflow
-
-1. Create a new feature branch
-2. Make model changes
-3. Generate migration
-4. Test migration
-5. Commit changes
-6. Create pull request
-7. Review and merge
-
-### Production Deployment
-
-1. Backup database
-2. Test migrations in staging
-3. Schedule maintenance window
-4. Apply migrations
-5. Verify application
-6. Monitor performance
-
-### Monitoring and Maintenance
-
-1. Regular backups
-2. Performance monitoring
-3. Log analysis
-4. Security audits
-5. Schema optimization
-6. Index maintenance
-
-### Additional Resources
-
-- [SQLAlchemy Documentation](https://docs.sqlalchemy.org/)
-- [Alembic Documentation](https://alembic.sqlalchemy.org/)
-- [PostgreSQL Documentation](https://www.postgresql.org/docs/)
-- [Database Design Best Practices](https://www.postgresql.org/docs/current/ddl-basics.html)
-
-### Support
-
-For issues or questions:
-1. Check the documentation
-2. Review migration history
-3. Check logs
-4. Contact development team 
+Akshaya Draksharapu

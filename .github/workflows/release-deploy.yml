@@ -1,8 +1,8 @@
 name: Build, Scan and Deploy to ECS
 
 on:
-  push:
-    branches: [main]
+  # push:
+  #   branches: [main]
 
 permissions:
   contents: read

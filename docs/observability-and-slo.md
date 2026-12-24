@@ -82,4 +82,4 @@ histogram_quantile(
 * **Availability %:** `100.000%` (green stat panel)
 * **Error Budget Remaining %:** `100%` (30d window, 99.5% SLO gauge)
 * **p95 Latency (ms):** Dashed threshold line at `500 ms` target
-* **Error Rate vs. Burn-Rate Thresholds:** Tracks error ratio against the `0.03` (slow burn) and `0.072` (fast burn) thresholds[cite: 3]
+* **Error Rate vs. Burn-Rate Thresholds:** Tracks error ratio against the `0.03` (slow burn) and `0.072` (fast burn) thresholds.
